@@ -9,6 +9,7 @@
     --ink:#111; --line:#111; --bg:#fff; --dim:#4d4d4d;
     --purple:#9285bf; --sage:#cfe0c1; --yellow:#f5d327; --teal:#00a27a;
     --pink:#f6d9d3; --red:#e4573d; --gray:#b3b3b3; --cream:#eceadb; --tan:#b39c66;
+    --blue:#5ab5dd;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
@@ -89,14 +90,12 @@
   .badge.pri-高{background:var(--ink);color:#fff;border-color:var(--ink)}
   .badge.pri-低{background:transparent;color:var(--ink);border-style:dashed}
   .card .title{font-size:13.5px;font-weight:700;line-height:1.5;letter-spacing:.02em}
-  .card .due{
-    font-family:"SF Mono",Menlo,Consolas,monospace;
-    font-size:10.5px;margin-top:6px;letter-spacing:.05em;
+  .due-inline{
+    margin-left:auto;font-family:"SF Mono",Menlo,Consolas,monospace;
+    font-size:10px;letter-spacing:.05em;white-space:nowrap;
   }
-  .card .duebar{
-    background:var(--dim);color:#fff;font-size:10.5px;letter-spacing:.15em;
-    margin:7px -12px 0;padding:4px 12px;font-weight:600;
-  }
+  .due-inline.warn{font-weight:700}
+  .due-inline.over{background:var(--dim);color:#fff;padding:2px 8px;font-weight:600}
   .card .memo{
     display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
@@ -187,7 +186,7 @@
     <div class="row2">
       <div class="field"><label>カテゴリ</label>
         <select id="inCat">
-          <option>サイト更新</option><option>スタッフ対応</option><option>お客様対応</option><option>商品・在庫</option><option>その他</option>
+          <option>サイト:フロント</option><option>サイト:バック</option><option>サイト:両方</option><option>スタッフ対応</option><option>お客様対応</option><option>商品・在庫</option><option>その他</option>
         </select>
       </div>
       <div class="field"><label>優先度</label>
@@ -238,8 +237,10 @@ const META_KEY='curlyme-meta-v1';
 const SYNC_KEY='curlyme-sync-v1';
 const GIST_FILE='curlyme-tasks.json';
 const COLS=[['todo','未着手','TO DO'],['doing','対応中','IN PROGRESS'],['done','完了','DONE']];
-const CATS=['サイト更新','スタッフ対応','お客様対応','商品・在庫','その他'];
-const CATCOLOR={'サイト更新':'var(--purple)','スタッフ対応':'var(--sage)','お客様対応':'var(--yellow)','商品・在庫':'var(--teal)','その他':'var(--pink)'};
+const CATS=['サイト:フロント','サイト:バック','サイト:両方','スタッフ対応','お客様対応','商品・在庫','その他'];
+const CATCOLOR={'サイト:フロント':'var(--purple)','サイト:バック':'var(--blue)','サイト:両方':'var(--tan)','スタッフ対応':'var(--sage)','お客様対応':'var(--yellow)','商品・在庫':'var(--teal)','その他':'var(--pink)'};
+/* 旧カテゴリ「サイト更新」の移行 */
+function migrate(list){(list||[]).forEach(t=>{if(t.cat==='サイト更新')t.cat='サイト:両方'});return list}
 let tasks=load(), editId=null;
 let meta=loadJson(META_KEY,{updatedAt:''});
 let syncCfg=loadJson(SYNC_KEY,{});
@@ -247,7 +248,7 @@ const modal=document.getElementById('modal');
 const syncModal=document.getElementById('syncModal');
 
 function loadJson(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch(e){return fb}}
-function load(){return loadJson(KEY,[])}
+function load(){return migrate(loadJson(KEY,[]))}
 function persist(){localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(META_KEY,JSON.stringify(meta))}
 function save(){meta.updatedAt=new Date().toISOString();persist();render();schedulePush()}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
@@ -263,10 +264,10 @@ function dueInfo(d){
   const due=new Date(d+'T00:00:00');
   const diff=Math.round((due-today)/86400000);
   const md=d.slice(5).replace('-','/');
-  if(diff<0)return{bar:true,over:true,txt:`期限切れ OVERDUE — ${md}`};
-  if(diff===0)return{bar:true,txt:`今日まで DUE TODAY`};
-  if(diff<=3)return{bar:false,txt:`DUE ${md}（あと${diff}日）`,strong:true};
-  return{bar:false,txt:`DUE ${md}`};
+  if(diff<0)return{cls:'over',over:true,txt:`⚠ ${md} 期限切れ`};
+  if(diff===0)return{cls:'over',txt:`⚠ 今日まで`};
+  if(diff<=3)return{cls:'warn',txt:`${md} あと${diff}日`};
+  return{cls:'',txt:md};
 }
 
 function render(){
@@ -296,7 +297,7 @@ function render(){
     board.appendChild(col);
   });
   const open=tasks.filter(t=>t.status!=='done').length;
-  const over=tasks.filter(t=>{if(t.status==='done'||!t.due)return false;const i=dueInfo(t.due);return i&&i.over}).length;
+  const over=tasks.filter(t=>{if(t.status==='done'||!t.due)return false;const i=dueInfo(t.due);return !!(i&&i.over)}).length;
   document.getElementById('stats').innerHTML=`REMAINING: ${open}`+(over?`<span class="alert">OVERDUE: ${over}</span>`:'');
 }
 
@@ -310,9 +311,8 @@ function cardEl(t,st){
   el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
   const di=st!=='done'?dueInfo(t.due):null;
   el.innerHTML=`
-    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${t.pri}</span></div>
+    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}</div>
     <div class="title">${esc(t.title)}</div>
-    ${di?(di.bar?`<div class="duebar">⚠ ${di.txt}</div>`:`<div class="due"${di.strong?' style="font-weight:700"':''}>${di.txt}</div>`):''}
     ${t.memo?`<button class="memo-btn" onclick="toggleMemo('${t.id}',${memoOpen(t,st)?'false':'true'})">MEMO ${memoOpen(t,st)?'▾':'▸'}</button><div class="memo${memoOpen(t,st)?' open':''}">${esc(t.memo)}</div>`:''}
     <div class="acts">
       ${st!=='done'?`<button onclick="advance('${t.id}')">${st==='todo'?'▶ 着手':'✔ 完了'}</button>`:''}
@@ -397,7 +397,7 @@ async function pullRemote(){
     if(f){
       const doc=JSON.parse(f.content);
       if(doc.updatedAt&&doc.updatedAt>(meta.updatedAt||'')){
-        tasks=doc.tasks||[];meta.updatedAt=doc.updatedAt;persist();render();
+        tasks=migrate(doc.tasks||[]);meta.updatedAt=doc.updatedAt;persist();render();
       }else if((meta.updatedAt||'')>(doc.updatedAt||'')){
         await pushRemote();return;
       }
