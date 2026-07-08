@@ -98,9 +98,17 @@
     margin:7px -12px 0;padding:4px 12px;font-weight:600;
   }
   .card .memo{
-    font-size:11px;margin-top:7px;white-space:pre-wrap;line-height:1.6;
+    display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
   }
+  .card .memo.open{display:block}
+  .memo-btn{
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+    font-size:9.5px;letter-spacing:.15em;margin-top:7px;padding:1px 9px;
+    border:1px solid rgba(17,17,17,.45);border-radius:999px;
+    background:transparent;cursor:pointer;color:var(--ink);
+  }
+  .memo-btn:hover{background:var(--ink);color:#fff}
   .card .acts{display:flex;gap:5px;margin-top:9px;justify-content:flex-end}
   .card .acts button{
     font-size:10.5px;padding:3px 11px;cursor:pointer;letter-spacing:.06em;
@@ -161,8 +169,8 @@
     <input type="text" id="search" placeholder="検索 SEARCH">
     <select id="fCat"><option value="">カテゴリ: 全て</option></select>
     <select id="fPri"><option value="">優先度: 全て</option><option>高</option><option>中</option><option>低</option></select>
-    <button onclick="exportJson()">書き出し ↓</button>
-    <button onclick="document.getElementById('importFile').click()">読み込み ↑</button>
+    <button onclick="exportJson()">EXPORT ↓</button>
+    <button onclick="document.getElementById('importFile').click()">IMPORT ↑</button>
     <input type="file" id="importFile" accept=".json" hidden onchange="importJson(this)">
     <button id="syncBtn" onclick="openSyncModal()">SYNC: OFF</button>
     <button class="btn-add" onclick="openModal()">＋ ADD TASK</button>
@@ -305,7 +313,7 @@ function cardEl(t,st){
     <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${t.pri}</span></div>
     <div class="title">${esc(t.title)}</div>
     ${di?(di.bar?`<div class="duebar">⚠ ${di.txt}</div>`:`<div class="due"${di.strong?' style="font-weight:700"':''}>${di.txt}</div>`):''}
-    ${t.memo?`<div class="memo">${esc(t.memo)}</div>`:''}
+    ${t.memo?`<button class="memo-btn" onclick="toggleMemo('${t.id}',${memoOpen(t,st)?'false':'true'})">MEMO ${memoOpen(t,st)?'▾':'▸'}</button><div class="memo${memoOpen(t,st)?' open':''}">${esc(t.memo)}</div>`:''}
     <div class="acts">
       ${st!=='done'?`<button onclick="advance('${t.id}')">${st==='todo'?'▶ 着手':'✔ 完了'}</button>`:''}
       <button onclick="openModal('${t.id}')">編集</button>
@@ -314,7 +322,12 @@ function cardEl(t,st){
   return el;
 }
 
-function advance(id){const t=tasks.find(x=>x.id===id);t.status=t.status==='todo'?'doing':'done';save()}
+/* メモ開閉: 未着手・対応中は初期表示、完了は初期非表示。ボタンで個別切替 */
+const memoOverride=new Map();
+function memoOpen(t,st){return memoOverride.has(t.id)?memoOverride.get(t.id):st!=='done'}
+function toggleMemo(id,open){memoOverride.set(id,open);render()}
+
+function advance(id){const t=tasks.find(x=>x.id===id);t.status=t.status==='todo'?'doing':'done';memoOverride.delete(id);save()}
 function del(id){if(confirm('このタスクを削除しますか？')){tasks=tasks.filter(x=>x.id!==id);save()}}
 
 function openModal(id){
