@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CURLY ME — TASK BOARD</title>
+<style>
+  :root{
+    --ink:#111; --line:#111; --bg:#fff; --dim:#4d4d4d;
+    --purple:#9285bf; --sage:#cfe0c1; --yellow:#f5d327; --teal:#00a27a;
+    --pink:#f6d9d3; --red:#e4573d; --gray:#b3b3b3; --cream:#eceadb; --tan:#b39c66;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);min-height:100vh;padding:0 20px 40px;
+    font-family:"Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif;
+    font-feature-settings:"palt";
+  }
+  @media(max-width:640px){body{padding:0 10px 30px}}
+  .mono{font-family:"SF Mono",Menlo,Consolas,"Courier New",monospace}
+
+  /* ===== header ===== */
+  header{padding:24px 0 0}
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  .brand h1{
+    font-family:"SF Mono",Menlo,Consolas,"Courier New",monospace;
+    font-size:clamp(26px,5vw,44px);font-weight:700;letter-spacing:.14em;
+    white-space:nowrap;
+  }
+  .brand .sub{font-size:11px;letter-spacing:.18em;color:var(--ink)}
+  #stats{font-size:12px;margin-top:8px;letter-spacing:.08em;min-height:18px}
+  #stats .alert{background:var(--dim);color:#fff;padding:2px 8px;margin-left:8px}
+
+  /* 黒背景+1pxギャップで罫線を描く(折り返しても崩れない) */
+  .toolbar{
+    display:flex;flex-wrap:wrap;align-items:stretch;
+    background:var(--line);gap:1px;border:1px solid var(--line);margin-top:16px;
+  }
+  .toolbar>*{
+    border:none;border-radius:0;background:#fff;color:var(--ink);
+    font-size:12.5px;padding:9px 13px;font-family:inherit;letter-spacing:.04em;
+    flex:0 1 auto;
+  }
+  .toolbar button{cursor:pointer}
+  .toolbar button:hover{background:var(--ink);color:#fff}
+  .toolbar select{cursor:pointer;appearance:none;-webkit-appearance:none;background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><path d="M0 0h8L4 6z"/></svg>') no-repeat right 10px center;padding-right:26px}
+  #search{flex:1 1 150px;min-width:120px;outline:none}
+  #search:focus{background:var(--cream)}
+  .btn-add{background:var(--ink)!important;color:#fff!important;font-weight:700;letter-spacing:.1em}
+  .btn-add:hover{background:var(--red)!important}
+  #syncBtn.ok{background:var(--sage)}
+  #syncBtn.err{background:var(--red);color:#fff}
+  @media(max-width:640px){
+    .toolbar>*{flex:1 1 auto}
+    #search{flex:1 1 100%}
+  }
+
+  /* ===== board ===== */
+  .board{
+    display:grid;grid-template-columns:repeat(3,1fr);
+    background:var(--line);gap:1px;
+    border:1px solid var(--line);border-top:none;
+  }
+  @media(max-width:820px){.board{grid-template-columns:1fr}}
+  .col{min-height:200px;background:#fff}
+  .col h2{
+    display:flex;align-items:baseline;gap:10px;
+    border-bottom:1px solid var(--line);padding:12px 14px 10px;
+    font-size:16px;font-weight:700;letter-spacing:.04em;
+  }
+  .col h2 .en{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:10px;letter-spacing:.18em;font-weight:400;color:var(--dim)}
+  .col h2 .count{
+    margin-left:auto;font-size:11px;font-weight:400;
+    border:1px solid var(--line);border-radius:999px;padding:1px 10px;
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+  }
+  .col.dragover{background:var(--cream)}
+  .cards{padding:10px 10px 16px;display:flex;flex-direction:column;gap:8px}
+  .empty{font-size:11px;color:var(--gray);text-align:center;padding:26px 0;letter-spacing:.2em}
+
+  /* ===== card ===== */
+  .card{padding:10px 12px 11px;cursor:grab;position:relative}
+  .card:active{cursor:grabbing}
+  .card .top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:7px}
+  .badge{
+    font-size:10px;border:1px solid var(--ink);border-radius:999px;
+    padding:1.5px 9px;background:rgba(255,255,255,.75);letter-spacing:.06em;font-weight:500;
+  }
+  .badge.pri-高{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .badge.pri-低{background:transparent;color:var(--ink);border-style:dashed}
+  .card .title{font-size:13.5px;font-weight:700;line-height:1.5;letter-spacing:.02em}
+  .card .due{
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+    font-size:10.5px;margin-top:6px;letter-spacing:.05em;
+  }
+  .card .duebar{
+    background:var(--dim);color:#fff;font-size:10.5px;letter-spacing:.15em;
+    margin:7px -12px 0;padding:4px 12px;font-weight:600;
+  }
+  .card .memo{
+    font-size:11px;margin-top:7px;white-space:pre-wrap;line-height:1.6;
+    border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
+  }
+  .card .acts{display:flex;gap:5px;margin-top:9px;justify-content:flex-end}
+  .card .acts button{
+    font-size:10.5px;padding:3px 11px;cursor:pointer;letter-spacing:.06em;
+    border:1px solid var(--ink);border-radius:999px;background:rgba(255,255,255,.8);color:var(--ink);
+    font-family:inherit;
+  }
+  .card .acts button:hover{background:var(--ink);color:#fff}
+  .card.done{background:var(--cream)!important}
+  .card.done .title{text-decoration:line-through;font-weight:400;color:var(--dim)}
+
+  /* ===== modal ===== */
+  dialog{
+    border:1px solid var(--line);border-radius:0;padding:0;
+    width:min(460px,92vw);box-shadow:8px 8px 0 rgba(17,17,17,.15);
+  }
+  dialog::backdrop{background:rgba(255,255,255,.7)}
+  dialog h3{
+    font-family:"SF Mono",Menlo,Consolas,monospace;
+    font-size:13px;letter-spacing:.2em;padding:13px 18px;
+    border-bottom:1px solid var(--line);background:var(--yellow);
+  }
+  dialog form,.dialog-body{padding:18px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:10.5px;letter-spacing:.15em;margin-bottom:5px;font-weight:700}
+  .field input,.field select,.field textarea{
+    width:100%;font-size:14px;border:1px solid var(--line);border-radius:0;
+    padding:8px 10px;background:#fff;color:var(--ink);font-family:inherit;outline:none;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{background:var(--cream)}
+  .field textarea{resize:vertical;min-height:74px}
+  .field .hint{font-size:10.5px;color:var(--dim);margin-top:4px;line-height:1.6}
+  .field .hint a{color:var(--ink)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .modal-acts{display:flex;justify-content:flex-end;margin-top:16px;border:1px solid var(--line)}
+  .modal-acts button{
+    font-size:12.5px;padding:9px 20px;cursor:pointer;border:none;border-radius:0;
+    background:#fff;color:var(--ink);font-family:inherit;letter-spacing:.1em;
+  }
+  .modal-acts button+button{border-left:1px solid var(--line)}
+  .modal-acts button.primary{background:var(--ink);color:#fff;font-weight:700}
+  .modal-acts button:hover{background:var(--red);color:#fff}
+  #syncMsg{font-size:11px;margin-top:10px;letter-spacing:.05em;min-height:16px}
+
+  footer{
+    margin-top:14px;font-size:10px;color:var(--dim);letter-spacing:.1em;
+    font-family:"SF Mono",Menlo,Consolas,monospace;line-height:1.8;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>TASK BOARD</h1>
+    <span class="sub">CURLY ME ｜ リリース後タスク管理</span>
+  </div>
+  <div id="stats" class="mono"></div>
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="検索 SEARCH">
+    <select id="fCat"><option value="">カテゴリ: 全て</option></select>
+    <select id="fPri"><option value="">優先度: 全て</option><option>高</option><option>中</option><option>低</option></select>
+    <button onclick="exportJson()">書き出し ↓</button>
+    <button onclick="document.getElementById('importFile').click()">読み込み ↑</button>
+    <input type="file" id="importFile" accept=".json" hidden onchange="importJson(this)">
+    <button id="syncBtn" onclick="openSyncModal()">SYNC: OFF</button>
+    <button class="btn-add" onclick="openModal()">＋ ADD TASK</button>
+  </div>
+</header>
+
+<div class="board" id="board"></div>
+<footer>※ カードはドラッグで列間を移動できます。<span id="syncFoot">同期未設定 — このブラウザ内にのみ保存されます。</span></footer>
+
+<dialog id="modal">
+  <h3 id="modalTitle">ADD TASK</h3>
+  <form id="form" method="dialog">
+    <div class="field"><label>タスク名 *</label><input id="inTitle" required maxlength="120"></div>
+    <div class="row2">
+      <div class="field"><label>カテゴリ</label>
+        <select id="inCat">
+          <option>サイト更新</option><option>スタッフ対応</option><option>お客様対応</option><option>商品・在庫</option><option>その他</option>
+        </select>
+      </div>
+      <div class="field"><label>優先度</label>
+        <select id="inPri"><option>高</option><option selected>中</option><option>低</option></select>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>期限</label><input type="date" id="inDue"></div>
+      <div class="field"><label>状態</label>
+        <select id="inStatus"><option value="todo">未着手</option><option value="doing">対応中</option><option value="done">完了</option></select>
+      </div>
+    </div>
+    <div class="field"><label>メモ・対応履歴</label><textarea id="inMemo"></textarea></div>
+    <div class="modal-acts">
+      <button type="button" onclick="modal.close()">キャンセル</button>
+      <button type="submit" class="primary">保存 SAVE</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="syncModal">
+  <h3>SYNC 設定 — 端末間データ共有</h3>
+  <div class="dialog-body">
+    <div class="field">
+      <label>GITHUB トークン</label>
+      <input id="inToken" type="password" placeholder="ghp_...">
+      <div class="hint">
+        <a href="https://github.com/settings/tokens/new?scopes=gist&description=CurlyMe+TaskBoard" target="_blank">ここをクリック</a>して「Generate token」を押すだけで作れます(gist権限のみ)。トークンはこのブラウザ内にのみ保存されます。
+      </div>
+    </div>
+    <div class="field">
+      <label>GIST ID(2台目以降はここに貼り付け)</label>
+      <input id="inGist" placeholder="空欄なら新規作成されます">
+      <div class="hint">1台目で接続後に表示されるIDを、スマホなど他の端末でここに貼ってください。</div>
+    </div>
+    <div id="syncMsg"></div>
+    <div class="modal-acts">
+      <button type="button" onclick="disableSync()">解除</button>
+      <button type="button" onclick="syncModal.close()">閉じる</button>
+      <button type="button" class="primary" onclick="connectSync()">接続 CONNECT</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const KEY='curlyme-tasks-v1';
+const META_KEY='curlyme-meta-v1';
+const SYNC_KEY='curlyme-sync-v1';
+const GIST_FILE='curlyme-tasks.json';
+const COLS=[['todo','未着手','TO DO'],['doing','対応中','IN PROGRESS'],['done','完了','DONE']];
+const CATS=['サイト更新','スタッフ対応','お客様対応','商品・在庫','その他'];
+const CATCOLOR={'サイト更新':'var(--purple)','スタッフ対応':'var(--sage)','お客様対応':'var(--yellow)','商品・在庫':'var(--teal)','その他':'var(--pink)'};
+let tasks=load(), editId=null;
+let meta=loadJson(META_KEY,{updatedAt:''});
+let syncCfg=loadJson(SYNC_KEY,{});
+const modal=document.getElementById('modal');
+const syncModal=document.getElementById('syncModal');
+
+function loadJson(k,fb){try{return JSON.parse(localStorage.getItem(k))||fb}catch(e){return fb}}
+function load(){return loadJson(KEY,[])}
+function persist(){localStorage.setItem(KEY,JSON.stringify(tasks));localStorage.setItem(META_KEY,JSON.stringify(meta))}
+function save(){meta.updatedAt=new Date().toISOString();persist();render();schedulePush()}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+
+// フィルタ用カテゴリ
+const fCat=document.getElementById('fCat');
+CATS.forEach(c=>{const o=document.createElement('option');o.textContent=c;fCat.appendChild(o)});
+['search','fCat','fPri'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+
+function dueInfo(d){
+  if(!d)return null;
+  const today=new Date();today.setHours(0,0,0,0);
+  const due=new Date(d+'T00:00:00');
+  const diff=Math.round((due-today)/86400000);
+  const md=d.slice(5).replace('-','/');
+  if(diff<0)return{bar:true,over:true,txt:`期限切れ OVERDUE — ${md}`};
+  if(diff===0)return{bar:true,txt:`今日まで DUE TODAY`};
+  if(diff<=3)return{bar:false,txt:`DUE ${md}（あと${diff}日）`,strong:true};
+  return{bar:false,txt:`DUE ${md}`};
+}
+
+function render(){
+  const q=document.getElementById('search').value.trim().toLowerCase();
+  const fc=fCat.value, fp=document.getElementById('fPri').value;
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  COLS.forEach(([st,label,en])=>{
+    const list=tasks.filter(t=>t.status===st)
+      .filter(t=>!fc||t.cat===fc).filter(t=>!fp||t.pri===fp)
+      .filter(t=>!q||(t.title+t.memo+t.cat).toLowerCase().includes(q))
+      .sort((a,b)=>({高:0,中:1,低:2}[a.pri]-{高:0,中:1,低:2}[b.pri])||(a.due||'9999').localeCompare(b.due||'9999'));
+    const col=document.createElement('div');
+    col.className='col';col.dataset.status=st;
+    col.innerHTML=`<h2>${label}<span class="en">${en}</span><span class="count">${list.length}</span></h2>`;
+    const wrap=document.createElement('div');wrap.className='cards';
+    col.addEventListener('dragover',e=>{e.preventDefault();col.classList.add('dragover')});
+    col.addEventListener('dragleave',()=>col.classList.remove('dragover'));
+    col.addEventListener('drop',e=>{
+      e.preventDefault();col.classList.remove('dragover');
+      const t=tasks.find(x=>x.id===e.dataTransfer.getData('id'));
+      if(t){t.status=st;save()}
+    });
+    if(!list.length)wrap.insertAdjacentHTML('beforeend','<div class="empty">— NO TASK —</div>');
+    list.forEach(t=>wrap.appendChild(cardEl(t,st)));
+    col.appendChild(wrap);
+    board.appendChild(col);
+  });
+  const open=tasks.filter(t=>t.status!=='done').length;
+  const over=tasks.filter(t=>{if(t.status==='done'||!t.due)return false;const i=dueInfo(t.due);return i&&i.over}).length;
+  document.getElementById('stats').innerHTML=`REMAINING: ${open}`+(over?`<span class="alert">OVERDUE: ${over}</span>`:'');
+}
+
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function cardEl(t,st){
+  const el=document.createElement('div');
+  el.className='card'+(st==='done'?' done':'');
+  el.style.background=CATCOLOR[t.cat]||'var(--gray)';
+  el.draggable=true;
+  el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
+  const di=st!=='done'?dueInfo(t.due):null;
+  el.innerHTML=`
+    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${t.pri}</span></div>
+    <div class="title">${esc(t.title)}</div>
+    ${di?(di.bar?`<div class="duebar">⚠ ${di.txt}</div>`:`<div class="due"${di.strong?' style="font-weight:700"':''}>${di.txt}</div>`):''}
+    ${t.memo?`<div class="memo">${esc(t.memo)}</div>`:''}
+    <div class="acts">
+      ${st!=='done'?`<button onclick="advance('${t.id}')">${st==='todo'?'▶ 着手':'✔ 完了'}</button>`:''}
+      <button onclick="openModal('${t.id}')">編集</button>
+      <button onclick="del('${t.id}')">削除</button>
+    </div>`;
+  return el;
+}
+
+function advance(id){const t=tasks.find(x=>x.id===id);t.status=t.status==='todo'?'doing':'done';save()}
+function del(id){if(confirm('このタスクを削除しますか？')){tasks=tasks.filter(x=>x.id!==id);save()}}
+
+function openModal(id){
+  editId=id||null;
+  document.getElementById('modalTitle').textContent=id?'EDIT TASK':'ADD TASK';
+  const t=id?tasks.find(x=>x.id===id):{title:'',cat:CATS[0],pri:'中',due:'',status:'todo',memo:''};
+  inTitle.value=t.title;inCat.value=t.cat;inPri.value=t.pri;inDue.value=t.due;inStatus.value=t.status;inMemo.value=t.memo;
+  modal.showModal();inTitle.focus();
+}
+
+document.getElementById('form').addEventListener('submit',()=>{
+  const data={title:inTitle.value.trim(),cat:inCat.value,pri:inPri.value,due:inDue.value,status:inStatus.value,memo:inMemo.value.trim()};
+  if(!data.title)return;
+  if(editId){Object.assign(tasks.find(x=>x.id===editId),data)}
+  else{tasks.unshift({id:uid(),created:new Date().toISOString().slice(0,10),...data})}
+  save();
+});
+
+function exportJson(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(tasks,null,2)],{type:'application/json'}));
+  a.download=`curlyme-tasks-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function importJson(input){
+  const f=input.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d)&&confirm(`${d.length}件のタスクを読み込みます。現在のデータは上書きされます。`)){tasks=d;save()}}catch(e){alert('ファイルを読み込めませんでした')}};
+  r.readAsText(f);input.value='';
+}
+
+/* ===== GitHub Gist 同期 ===== */
+let pushTimer=null;
+function syncEnabled(){return !!(syncCfg.token&&syncCfg.gistId)}
+function ghHeaders(){return{'Authorization':'token '+syncCfg.token,'Accept':'application/vnd.github+json','Content-Type':'application/json'}}
+function setSyncUi(state,msg){
+  const btn=document.getElementById('syncBtn'), foot=document.getElementById('syncFoot');
+  btn.className='';
+  if(state==='off'){btn.textContent='SYNC: OFF';foot.textContent='同期未設定 — このブラウザ内にのみ保存されます。'}
+  if(state==='ok'){btn.textContent='SYNC: ON';btn.className='ok';foot.textContent=`同期中 (GIST) — 最終同期 ${new Date().toLocaleTimeString('ja-JP')}`}
+  if(state==='busy'){btn.textContent='SYNC…'}
+  if(state==='err'){btn.textContent='SYNC: ERROR';btn.className='err';foot.textContent='同期エラー — '+(msg||'接続を確認してください')}
+}
+function schedulePush(){
+  if(!syncEnabled())return;
+  clearTimeout(pushTimer);
+  pushTimer=setTimeout(pushRemote,1200);
+}
+async function pushRemote(){
+  if(!syncEnabled())return;
+  setSyncUi('busy');
+  try{
+    const body={files:{[GIST_FILE]:{content:JSON.stringify({updatedAt:meta.updatedAt,tasks},null,1)}}};
+    const r=await fetch('https://api.github.com/gists/'+syncCfg.gistId,{method:'PATCH',headers:ghHeaders(),body:JSON.stringify(body)});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    setSyncUi('ok');
+  }catch(e){setSyncUi('err',e.message)}
+}
+async function pullRemote(){
+  if(!syncEnabled())return;
+  setSyncUi('busy');
+  try{
+    const r=await fetch('https://api.github.com/gists/'+syncCfg.gistId,{headers:ghHeaders()});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const g=await r.json();
+    const f=g.files&&g.files[GIST_FILE];
+    if(f){
+      const doc=JSON.parse(f.content);
+      if(doc.updatedAt&&doc.updatedAt>(meta.updatedAt||'')){
+        tasks=doc.tasks||[];meta.updatedAt=doc.updatedAt;persist();render();
+      }else if((meta.updatedAt||'')>(doc.updatedAt||'')){
+        await pushRemote();return;
+      }
+    }
+    setSyncUi('ok');
+  }catch(e){setSyncUi('err',e.message)}
+}
+function openSyncModal(){
+  document.getElementById('inToken').value=syncCfg.token||'';
+  document.getElementById('inGist').value=syncCfg.gistId||'';
+  document.getElementById('syncMsg').textContent=syncEnabled()?'接続済み。GIST ID: '+syncCfg.gistId:'';
+  syncModal.showModal();
+}
+async function connectSync(){
+  const token=document.getElementById('inToken').value.trim();
+  let gistId=document.getElementById('inGist').value.trim();
+  const msg=document.getElementById('syncMsg');
+  if(!token){msg.textContent='トークンを入力してください';return}
+  msg.textContent='接続中…';
+  try{
+    if(!gistId){
+      const r=await fetch('https://api.github.com/gists',{method:'POST',headers:{'Authorization':'token '+token,'Accept':'application/vnd.github+json','Content-Type':'application/json'},
+        body:JSON.stringify({description:'Curly Me task board data',public:false,files:{[GIST_FILE]:{content:JSON.stringify({updatedAt:meta.updatedAt,tasks},null,1)}}})});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      gistId=(await r.json()).id;
+    }
+    syncCfg={token,gistId};
+    localStorage.setItem(SYNC_KEY,JSON.stringify(syncCfg));
+    document.getElementById('inGist').value=gistId;
+    msg.textContent='✔ 接続しました。GIST ID: '+gistId+'（他の端末ではこのIDを貼り付けてください）';
+    await pullRemote();
+  }catch(e){msg.textContent='✕ 接続失敗: '+e.message+'（トークンの権限=gist を確認してください）'}
+}
+function disableSync(){
+  if(confirm('同期を解除しますか？（データ自体は消えません）')){
+    syncCfg={};localStorage.removeItem(SYNC_KEY);setSyncUi('off');
+    document.getElementById('syncMsg').textContent='同期を解除しました';
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pullRemote()});
+
+render();
+setSyncUi(syncEnabled()?'ok':'off');
+pullRemote();
+</script>
+</body>
+</html>
