@@ -47,7 +47,8 @@
   .toolbar select{cursor:pointer;appearance:none;-webkit-appearance:none;background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><path d="M0 0h8L4 6z"/></svg>') no-repeat right 10px center;padding-right:26px}
   #search{flex:1 1 150px;min-width:120px;outline:none}
   #search:focus{background:var(--cream)}
-  .btn-add{background:var(--ink)!important;color:#fff!important;font-weight:700;letter-spacing:.1em}
+  /* 残り幅を全てADD TASKボタンにして、黒い部分=全部クリック可能に */
+  .btn-add{flex:1 1 auto!important;text-align:center;background:var(--ink)!important;color:#fff!important;font-weight:700;letter-spacing:.1em}
   .btn-add:hover{background:var(--red)!important}
   #syncBtn.ok{background:var(--sage)}
   #syncBtn.err{background:var(--red);color:#fff}
@@ -98,7 +99,7 @@
     font-size:10px;letter-spacing:.05em;white-space:nowrap;
   }
   .due-inline.warn{font-weight:700}
-  .due-inline.over{background:var(--dim);color:#fff;padding:2px 8px;font-weight:600}
+  .due-inline.over{background:var(--red);color:#fff;padding:2px 8px;font-weight:600}
   .card .memo{
     display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
