@@ -100,6 +100,7 @@
   }
   .due-inline.warn{font-weight:700}
   .due-inline.over{background:var(--red);color:#fff;padding:2px 8px;font-weight:600}
+  .due-inline.today{background:#fff;color:var(--red);padding:2px 8px;font-weight:700}
   .card .memo{
     display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
@@ -278,7 +279,7 @@ function dueInfo(d){
   const diff=Math.round((due-today)/86400000);
   const md=d.slice(5).replace('-','/');
   if(diff<0)return{cls:'over',over:true,txt:`⚠ ${md} 期限切れ`};
-  if(diff===0)return{cls:'over',txt:`⚠ 今日まで`};
+  if(diff===0)return{cls:'today',txt:`⚠ 今日まで`};
   if(diff<=3)return{cls:'warn',txt:`${md} あと${diff}日`};
   return{cls:'',txt:md};
 }
@@ -292,7 +293,7 @@ function render(){
     const list=tasks.filter(t=>t.status===st)
       .filter(t=>!fc||t.cat===fc).filter(t=>!fp||t.pri===fp)
       .filter(t=>!q||(t.title+t.memo+t.cat).toLowerCase().includes(q))
-      .sort((a,b)=>({高:0,中:1,低:2}[a.pri]-{高:0,中:1,低:2}[b.pri])||(a.due||'9999').localeCompare(b.due||'9999'));
+      .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({高:0,中:1,低:2}[a.pri]-{高:0,中:1,低:2}[b.pri]));
     const col=document.createElement('div');
     col.className='col';col.dataset.status=st;
     col.innerHTML=`<h2>${label}<span class="en">${en}</span><span class="count">${list.length}</span></h2>`;
