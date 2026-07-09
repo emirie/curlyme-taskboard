@@ -54,6 +54,9 @@
   @media(max-width:640px){
     .toolbar>*{flex:1 1 auto}
     #search{flex:1 1 100%}
+    .hide-sm{display:none}
+    .toolbar button:not(.btn-add){flex:0 1 auto}
+    .btn-add{flex:2 1 auto;font-size:14.5px;padding:13px 16px}
   }
 
   /* ===== board ===== */
@@ -136,6 +139,15 @@
     width:100%;font-size:14px;border:1px solid var(--line);border-radius:0;
     padding:8px 10px;background:#fff;color:var(--ink);font-family:inherit;outline:none;
   }
+  /* 期限(date)と状態(select)の高さを揃える(iOS対策) */
+  .field input,.field select{
+    height:41px;-webkit-appearance:none;appearance:none;display:block;
+  }
+  .field input[type=date]{min-width:0;text-align:left;-webkit-min-logical-width:0}
+  .field select{
+    background:#fff url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><path d="M0 0h8L4 6z"/></svg>') no-repeat right 10px center;
+    padding-right:26px;
+  }
   .field input:focus,.field select:focus,.field textarea:focus{background:var(--cream)}
   .field textarea{resize:vertical;min-height:74px}
   .field .hint{font-size:10.5px;color:var(--dim);margin-top:4px;line-height:1.6}
@@ -168,8 +180,8 @@
     <input type="text" id="search" placeholder="検索 SEARCH">
     <select id="fCat"><option value="">カテゴリ: 全て</option></select>
     <select id="fPri"><option value="">優先度: 全て</option><option>高</option><option>中</option><option>低</option></select>
-    <button onclick="exportJson()">EXPORT ↓</button>
-    <button onclick="document.getElementById('importFile').click()">IMPORT ↑</button>
+    <button onclick="exportJson()" title="書き出し"><span class="hide-sm">EXPORT </span>↓</button>
+    <button onclick="document.getElementById('importFile').click()" title="読み込み"><span class="hide-sm">IMPORT </span>↑</button>
     <input type="file" id="importFile" accept=".json" hidden onchange="importJson(this)">
     <button id="syncBtn" onclick="openSyncModal()">SYNC: OFF</button>
     <button class="btn-add" onclick="openModal()">＋ ADD TASK</button>
