@@ -179,9 +179,9 @@
   </div>
   <div id="stats" class="mono"></div>
   <div class="toolbar">
-    <input type="text" id="search" placeholder="検索 SEARCH">
-    <select id="fCat"><option value="">カテゴリ: 全て</option></select>
-    <select id="fPri"><option value="">優先度: 全て</option><option>高</option><option>中</option><option>低</option></select>
+    <input type="text" id="search" placeholder="SEARCH">
+    <select id="fCat"><option value="">CATEGORY: ALL</option></select>
+    <select id="fPri"><option value="">PRIORITY: ALL</option><option value="高">HIGH</option><option value="中">MID</option><option value="低">LOW</option></select>
     <button onclick="exportJson()" title="書き出し"><span class="hide-sm">EXPORT </span>↓</button>
     <button onclick="document.getElementById('importFile').click()" title="読み込み"><span class="hide-sm">IMPORT </span>↑</button>
     <input type="file" id="importFile" accept=".json" hidden onchange="importJson(this)">
@@ -196,27 +196,28 @@
 <dialog id="modal">
   <h3 id="modalTitle">ADD TASK</h3>
   <form id="form" method="dialog">
-    <div class="field"><label>タスク名 *</label><input id="inTitle" required maxlength="120"></div>
+    <div class="field"><label>TASK NAME *</label><input id="inTitle" required maxlength="120"></div>
     <div class="row2">
-      <div class="field"><label>カテゴリ</label>
+      <div class="field"><label>CATEGORY</label>
         <select id="inCat">
           <option>サイト:フロント</option><option>サイト:バック</option><option>サイト:両方</option><option>スタッフ対応</option><option>お客様対応</option><option>商品・在庫</option><option>その他</option>
         </select>
       </div>
-      <div class="field"><label>優先度</label>
-        <select id="inPri"><option>高</option><option selected>中</option><option>低</option></select>
+      <div class="field"><label>PRIORITY</label>
+        <select id="inPri"><option value="高">HIGH</option><option value="中" selected>MID</option><option value="低">LOW</option></select>
       </div>
     </div>
     <div class="row2">
-      <div class="field"><label>期限</label><input type="date" id="inDue"></div>
-      <div class="field"><label>状態</label>
-        <select id="inStatus"><option value="todo">未着手</option><option value="doing">対応中</option><option value="done">完了</option></select>
+      <div class="field"><label>DUE DATE</label><input type="date" id="inDue"></div>
+      <div class="field"><label>STATUS</label>
+        <select id="inStatus"><option value="todo">TO DO</option><option value="doing">IN PROGRESS</option><option value="done">DONE</option></select>
       </div>
     </div>
-    <div class="field"><label>メモ・対応履歴</label><textarea id="inMemo"></textarea></div>
+    <div class="field"><label>MEMO / LOG</label><textarea id="inMemo"></textarea></div>
     <div class="modal-acts">
-      <button type="button" onclick="modal.close()">キャンセル</button>
-      <button type="submit" class="primary">保存 SAVE</button>
+      <button type="button" id="dupBtn" onclick="duplicateTask()" style="display:none">⧉ COPY</button>
+      <button type="button" onclick="modal.close()">CANCEL</button>
+      <button type="submit" class="primary">SAVE</button>
     </div>
   </form>
 </dialog>
@@ -225,22 +226,22 @@
   <h3>SYNC 設定 — 端末間データ共有</h3>
   <div class="dialog-body">
     <div class="field">
-      <label>GITHUB トークン</label>
+      <label>GITHUB TOKEN</label>
       <input id="inToken" type="password" placeholder="ghp_...">
       <div class="hint">
         <a href="https://github.com/settings/tokens/new?scopes=gist&description=CurlyMe+TaskBoard" target="_blank">ここをクリック</a>して「Generate token」を押すだけで作れます(gist権限のみ)。トークンはこのブラウザ内にのみ保存されます。
       </div>
     </div>
     <div class="field">
-      <label>GIST ID(2台目以降はここに貼り付け)</label>
+      <label>GIST ID（2台目以降はここに貼り付け）</label>
       <input id="inGist" placeholder="空欄なら新規作成されます">
       <div class="hint">1台目で接続後に表示されるIDを、スマホなど他の端末でここに貼ってください。</div>
     </div>
     <div id="syncMsg"></div>
     <div class="modal-acts">
-      <button type="button" onclick="disableSync()">解除</button>
-      <button type="button" onclick="syncModal.close()">閉じる</button>
-      <button type="button" class="primary" onclick="connectSync()">接続 CONNECT</button>
+      <button type="button" onclick="disableSync()">DISCONNECT</button>
+      <button type="button" onclick="syncModal.close()">CLOSE</button>
+      <button type="button" class="primary" onclick="connectSync()">CONNECT</button>
     </div>
   </div>
 </dialog>
@@ -250,7 +251,8 @@ const KEY='curlyme-tasks-v1';
 const META_KEY='curlyme-meta-v1';
 const SYNC_KEY='curlyme-sync-v1';
 const GIST_FILE='curlyme-tasks.json';
-const COLS=[['todo','未着手','TO DO'],['doing','対応中','IN PROGRESS'],['done','完了','DONE']];
+const COLS=[['todo','TO DO','未着手'],['doing','IN PROGRESS','対応中'],['done','DONE','完了']];
+const PRI_EN={'高':'HIGH','中':'MID','低':'LOW'};
 const CATS=['サイト:フロント','サイト:バック','サイト:両方','スタッフ対応','お客様対応','商品・在庫','その他'];
 const CATCOLOR={'サイト:フロント':'var(--purple)','サイト:バック':'var(--blue)','サイト:両方':'var(--tan)','スタッフ対応':'var(--sage)','お客様対応':'var(--yellow)','商品・在庫':'var(--teal)','その他':'var(--pink)'};
 /* 旧カテゴリ「サイト更新」の移行 */
@@ -278,9 +280,9 @@ function dueInfo(d){
   const due=new Date(d+'T00:00:00');
   const diff=Math.round((due-today)/86400000);
   const md=d.slice(5).replace('-','/');
-  if(diff<0)return{cls:'over',over:true,txt:`⚠ ${md} 期限切れ`};
-  if(diff===0)return{cls:'today',txt:`⚠ 今日まで`};
-  if(diff<=3)return{cls:'warn',txt:`${md} あと${diff}日`};
+  if(diff<0)return{cls:'over',over:true,txt:`⚠ ${md} OVERDUE`};
+  if(diff===0)return{cls:'today',txt:`⚠ DUE TODAY`};
+  if(diff<=3)return{cls:'warn',txt:`${md} ${diff}D LEFT`};
   return{cls:'',txt:md};
 }
 
@@ -325,13 +327,13 @@ function cardEl(t,st){
   el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
   const di=st!=='done'?dueInfo(t.due):null;
   el.innerHTML=`
-    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}</div>
+    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${PRI_EN[t.pri]||t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}</div>
     <div class="title">${esc(t.title)}</div>
     ${t.memo?`<button class="memo-btn" onclick="toggleMemo('${t.id}',${memoOpen(t,st)?'false':'true'})">MEMO ${memoOpen(t,st)?'▾':'▸'}</button><div class="memo${memoOpen(t,st)?' open':''}">${esc(t.memo)}</div>`:''}
     <div class="acts">
-      ${st!=='done'?`<button onclick="advance('${t.id}')">${st==='todo'?'▶ 着手':'✔ 完了'}</button>`:''}
-      <button onclick="openModal('${t.id}')">編集</button>
-      <button onclick="del('${t.id}')">削除</button>
+      ${st!=='done'?`<button onclick="advance('${t.id}')">${st==='todo'?'▶ START':'✔ DONE'}</button>`:''}
+      <button onclick="openModal('${t.id}')">EDIT</button>
+      <button onclick="del('${t.id}')">DELETE</button>
     </div>`;
   return el;
 }
@@ -349,7 +351,21 @@ function openModal(id){
   document.getElementById('modalTitle').textContent=id?'EDIT TASK':'ADD TASK';
   const t=id?tasks.find(x=>x.id===id):{title:'',cat:CATS[0],pri:'中',due:'',status:'todo',memo:''};
   inTitle.value=t.title;inCat.value=t.cat;inPri.value=t.pri;inDue.value=t.due;inStatus.value=t.status;inMemo.value=t.memo;
+  document.getElementById('dupBtn').style.display=id?'':'none';
   modal.showModal();inTitle.focus();
+}
+
+/* 編集中のタスクを複製(フォームの現在の内容でコピーを作成) */
+function duplicateTask(){
+  const title=inTitle.value.trim();
+  if(!title){alert('タスク名を入力してください');return}
+  tasks.unshift({
+    id:uid(),created:new Date().toISOString().slice(0,10),
+    title:title+' (COPY)',cat:inCat.value,pri:inPri.value,
+    due:inDue.value,status:inStatus.value,memo:inMemo.value.trim()
+  });
+  modal.close();
+  save();
 }
 
 document.getElementById('form').addEventListener('submit',()=>{
