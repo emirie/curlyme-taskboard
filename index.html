@@ -336,8 +336,10 @@ function cardEl(t,st){
   const el=document.createElement('div');
   el.className='card'+(st==='done'?' done':'');
   const base=CATCOLOR[t.cat]||'var(--gray)';
-  /* 完了カードは同じカテゴリ色を白で薄めた色に */
-  el.style.background=st==='done'?`color-mix(in srgb, ${base} 28%, #fff)`:base;
+  /* 完了カードは同じカテゴリ色をクリーム色で薄め、少量のインクで明度・彩度を落とす */
+  el.style.background=st==='done'
+    ?`color-mix(in srgb, color-mix(in srgb, ${base} 45%, var(--cream)) 94%, var(--ink))`
+    :base;
   el.draggable=true;
   el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
   const di=st!=='done'?dueInfo(t.due):null;
