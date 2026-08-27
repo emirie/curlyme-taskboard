@@ -102,7 +102,8 @@
   .due-inline.warn{font-weight:700}
   .due-inline.over{background:var(--red);color:#fff;padding:2px 8px;font-weight:600}
   .due-inline.today{background:#fff;color:var(--red);padding:2px 8px;font-weight:700}
-  .due-inline.doneat{color:var(--dim);font-weight:600}
+  .due-inline.doneat{color:var(--dim);font-weight:600;display:inline-flex;align-items:center;gap:4px}
+  .due-inline.doneat .chk{font-size:14px;line-height:1;color:var(--ink)}
   .card .memo{
     display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
@@ -343,7 +344,7 @@ function cardEl(t,st){
   el.draggable=true;
   el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
   const di=st!=='done'?dueInfo(t.due):null;
-  const doneTag=st==='done'&&t.doneAt?`<span class="due-inline doneat">✔ ${fmtDone(t.doneAt)}</span>`:'';
+  const doneTag=st==='done'&&t.doneAt?`<span class="due-inline doneat"><span class="chk">✔</span>${fmtDone(t.doneAt)}</span>`:'';
   el.innerHTML=`
     <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${PRI_EN[t.pri]||t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}${doneTag}</div>
     <div class="title">${esc(t.title)}</div>
