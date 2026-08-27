@@ -102,6 +102,7 @@
   .due-inline.warn{font-weight:700}
   .due-inline.over{background:var(--red);color:#fff;padding:2px 8px;font-weight:600}
   .due-inline.today{background:#fff;color:var(--red);padding:2px 8px;font-weight:700}
+  .due-inline.doneat{color:var(--dim);font-weight:600}
   .card .memo{
     display:none;font-size:11px;margin-top:5px;white-space:pre-wrap;line-height:1.6;
     border-top:1px solid rgba(17,17,17,.35);padding-top:6px;
@@ -121,8 +122,10 @@
     font-family:inherit;
   }
   .card .acts button:hover{background:var(--ink);color:#fff}
-  .card.done{background:var(--cream)!important}
+  /* 完了カードはカテゴリ色を淡くして表示(背景色は cardEl でインライン指定) */
   .card.done .title{text-decoration:line-through;font-weight:400;color:var(--dim)}
+  .card.done .badge{background:rgba(255,255,255,.55);border-color:rgba(17,17,17,.4);color:var(--dim)}
+  .card.done .badge.pri-高{background:var(--dim);color:#fff;border-color:var(--dim)}
 
   /* ===== modal ===== */
   dialog{
@@ -296,7 +299,10 @@ function render(){
     const list=tasks.filter(t=>t.status===st)
       .filter(t=>!fc||t.cat===fc).filter(t=>!fp||t.pri===fp)
       .filter(t=>!q||(t.title+t.memo+t.cat).toLowerCase().includes(q))
-      .sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({高:0,中:1,低:2}[a.pri]-{高:0,中:1,低:2}[b.pri]));
+      .sort(st==='done'
+        /* 完了列は完了日の新しい順(日付なしの旧データは末尾) */
+        ? (a,b)=>(b.doneAt||'0000').localeCompare(a.doneAt||'0000')
+        : (a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||({高:0,中:1,低:2}[a.pri]-{高:0,中:1,低:2}[b.pri]));
     const col=document.createElement('div');
     col.className='col';col.dataset.status=st;
     col.innerHTML=`<h2>${label}<span class="en">${en}</span><span class="count">${list.length}</span></h2>`;
@@ -306,7 +312,7 @@ function render(){
     col.addEventListener('drop',e=>{
       e.preventDefault();col.classList.remove('dragover');
       const t=tasks.find(x=>x.id===e.dataTransfer.getData('id'));
-      if(t){t.status=st;save()}
+      if(t){setStatus(t,st);save()}
     });
     if(!list.length)wrap.insertAdjacentHTML('beforeend','<div class="empty">— NO TASK —</div>');
     list.forEach(t=>wrap.appendChild(cardEl(t,st)));
@@ -320,15 +326,24 @@ function render(){
 
 function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
+/* 完了日: 今年なら MM/DD、他の年は YY/MM/DD */
+function fmtDone(d){
+  const thisYear=String(new Date().getFullYear());
+  return d.slice(0,4)===thisYear?d.slice(5).replace('-','/'):d.slice(2).replace(/-/g,'/');
+}
+
 function cardEl(t,st){
   const el=document.createElement('div');
   el.className='card'+(st==='done'?' done':'');
-  el.style.background=CATCOLOR[t.cat]||'var(--gray)';
+  const base=CATCOLOR[t.cat]||'var(--gray)';
+  /* 完了カードは同じカテゴリ色を白で薄めた色に */
+  el.style.background=st==='done'?`color-mix(in srgb, ${base} 28%, #fff)`:base;
   el.draggable=true;
   el.addEventListener('dragstart',e=>e.dataTransfer.setData('id',t.id));
   const di=st!=='done'?dueInfo(t.due):null;
+  const doneTag=st==='done'&&t.doneAt?`<span class="due-inline doneat">✔ ${fmtDone(t.doneAt)}</span>`:'';
   el.innerHTML=`
-    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${PRI_EN[t.pri]||t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}</div>
+    <div class="top"><span class="badge">${esc(t.cat)}</span><span class="badge pri-${t.pri}">${PRI_EN[t.pri]||t.pri}</span>${di?`<span class="due-inline ${di.cls}">${di.txt}</span>`:''}${doneTag}</div>
     <div class="title">${esc(t.title)}</div>
     ${t.memo?`<button class="memo-btn" onclick="toggleMemo('${t.id}',${memoOpen(t,st)?'false':'true'})">MEMO ${memoOpen(t,st)?'▾':'▸'}</button><div class="memo${memoOpen(t,st)?' open':''}">${esc(t.memo)}</div>`:''}
     <div class="acts">
@@ -344,7 +359,15 @@ const memoOverride=new Map();
 function memoOpen(t,st){return memoOverride.has(t.id)?memoOverride.get(t.id):st!=='done'}
 function toggleMemo(id,open){memoOverride.set(id,open);render()}
 
-function advance(id){const t=tasks.find(x=>x.id===id);t.status=t.status==='todo'?'doing':'done';memoOverride.delete(id);save()}
+/* 状態変更は必ずここを通す: DONEへ移した日を doneAt に記録し、DONEから戻したら消す */
+function todayStr(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function setStatus(t,st){
+  if(st==='done'){if(t.status!=='done'||!t.doneAt)t.doneAt=todayStr()}
+  else delete t.doneAt;
+  t.status=st;
+}
+
+function advance(id){const t=tasks.find(x=>x.id===id);setStatus(t,t.status==='todo'?'doing':'done');memoOverride.delete(id);save()}
 function del(id){if(confirm('このタスクを削除しますか？')){tasks=tasks.filter(x=>x.id!==id);save()}}
 
 function openModal(id){
@@ -360,20 +383,28 @@ function openModal(id){
 function duplicateTask(){
   const title=inTitle.value.trim();
   if(!title){alert('タスク名を入力してください');return}
-  tasks.unshift({
-    id:uid(),created:new Date().toISOString().slice(0,10),
+  const t={
+    id:uid(),created:todayStr(),
     title:title+' (COPY)',cat:inCat.value,pri:inPri.value,
-    due:inDue.value,status:inStatus.value,memo:inMemo.value.trim()
-  });
+    due:inDue.value,status:'todo',memo:inMemo.value.trim()
+  };
+  setStatus(t,inStatus.value);
+  tasks.unshift(t);
   modal.close();
   save();
 }
 
 document.getElementById('form').addEventListener('submit',()=>{
-  const data={title:inTitle.value.trim(),cat:inCat.value,pri:inPri.value,due:inDue.value,status:inStatus.value,memo:inMemo.value.trim()};
+  const st=inStatus.value;
+  const data={title:inTitle.value.trim(),cat:inCat.value,pri:inPri.value,due:inDue.value,memo:inMemo.value.trim()};
   if(!data.title)return;
-  if(editId){Object.assign(tasks.find(x=>x.id===editId),data)}
-  else{tasks.unshift({id:uid(),created:new Date().toISOString().slice(0,10),...data})}
+  if(editId){
+    const t=tasks.find(x=>x.id===editId);
+    Object.assign(t,data);setStatus(t,st);
+  }else{
+    const t={id:uid(),created:todayStr(),status:'todo',...data};
+    setStatus(t,st);tasks.unshift(t);
+  }
   save();
 });
 
